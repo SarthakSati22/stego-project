@@ -1,5 +1,6 @@
 """Backend: hide, extract and score a secret across the audio and video of a clip."""
 import json
+import tempfile
 import uuid
 from functools import lru_cache
 from pathlib import Path
@@ -20,11 +21,24 @@ from src.media_io import read_luma, read_wav, write_luma, write_wav
 from src.pipeline import embed_clip, recover_secret
 
 ROOT = Path(__file__).resolve().parents[1]
-MANIFEST = ROOT / "data" / "manifest.csv"
-DETECTORS = ROOT / "results" / "detectors.pkl"
-LEARNED = ROOT / "results" / "learned_allocator.pkl"
-OUT = ROOT / "api_out"
-OUT.mkdir(exist_ok=True)
+DATA_ROOT = ROOT if (ROOT / "data" / "manifest.csv").exists() else (ROOT / "deploy_space")
+MANIFEST = DATA_ROOT / "data" / "manifest.csv"
+DETECTORS = DATA_ROOT / "results" / "detectors.pkl"
+LEARNED = DATA_ROOT / "results" / "learned_allocator.pkl"
+def _ensure_writable(path: Path, fallback_name: str) -> Path:
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        probe = path / ".write_probe"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink()
+        return path
+    except OSError:
+        fb = Path(tempfile.gettempdir()) / fallback_name
+        fb.mkdir(parents=True, exist_ok=True)
+        return fb
+
+
+OUT = _ensure_writable(ROOT / "api_out", "stego_project_api_out")
 
 STRATEGY_SHARE = {"audio_only": 1.0, "video_only": 0.0, "fixed_50_50": 0.5}
 CHANNELS = ["none", "mp3_128", "mp3_64", "h264_crf23", "h264_crf28", "h265_crf23",
@@ -56,15 +70,21 @@ def detector():
 
 @lru_cache(maxsize=1)
 def learned_model():
-    """The trained share-predicting model, or None if it has not been trained yet."""
-    return LearnedAllocator.load(LEARNED) if LEARNED.exists() else None
+    """The trained share-predicting model, or None if unavailable or incompatible."""
+    if not LEARNED.exists():
+        return None
+    try:
+        return LearnedAllocator.load(LEARNED)
+    except Exception as e:
+        print(f"[api] learned allocator not loaded: {e}")
+        return None
 
 
 def load_clip(clip_id: str):
     if clip_id not in manifest().index:
         raise HTTPException(404, f"unknown clip_id: {clip_id}")
     row = manifest().loc[clip_id]
-    return read_wav(ROOT / row["audio_path"]), read_luma(str(ROOT / row["video_path"]))
+    return read_wav(DATA_ROOT / row["audio_path"]), read_luma(str(DATA_ROOT / row["video_path"]))
 
 
 def score(audio, frames):

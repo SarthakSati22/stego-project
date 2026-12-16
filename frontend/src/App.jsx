@@ -1,99 +1,62 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import AudioStego from "./AudioStego.jsx";
 import AudioVideoStego from "./AudioVideoStego.jsx";
 import PhotoStego from "./PhotoStego.jsx";
 import ThreeCarrier from "./ThreeCarrier.jsx";
-import SecurityInsights from "./SecurityInsights.jsx";
+import VideoStego from "./VideoStego.jsx";
+import { IconShield } from "./components/Icons.jsx";
 import "./App.css";
 
-const API = import.meta.env.VITE_API || (import.meta.env.PROD ? "" : "http://127.0.0.1:8000");
-
 const TABS = [
-  { id: "av", label: "🎧🎬 Audio + Video Lab", desc: "Adaptive cross-modal payload allocation & joint detector evaluation" },
-  { id: "photo", label: "🖼️ Photo Carrier", desc: "Dithered QIM embedding in custom still photographs" },
-  { id: "tri", label: "🌐 Tri-Modal Parity", desc: "3-Carrier distributed steganography with erasure coding" },
-  { id: "security", label: "🛡️ Security & AUC Insights", desc: "Mathematical diagnostics on detector AUC and QIM artifacts" },
+  { id: "photo", label: "Image Steganography" },
+  { id: "audio", label: "Audio Steganography" },
+  { id: "video", label: "Video Steganography" },
+  { id: "av", label: "Audio & Video" },
+  { id: "tri", label: "Main Workbench" },
 ];
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState("av");
-  const [apiOnline, setApiOnline] = useState(null);
-
-  useEffect(() => {
-    fetch(`${API}/options`)
-      .then((r) => {
-        if (r.ok) setApiOnline(true);
-        else setApiOnline(false);
-      })
-      .catch(() => setApiOnline(false));
-  }, []);
+  const [activeTab, setActiveTab] = useState("photo");
 
   return (
-    <div className="app-container">
-      {/* Top Navbar */}
-      <header className="app-header">
-        <div className="brand-wrapper">
-          <div className="brand-icon">🛡️</div>
-          <div>
-            <h1 className="brand-title">Cross-Modal Stego Lab</h1>
-            <p className="brand-subtitle">
-              Adaptive Steganography & Multimodal Steganalysis Framework
-            </p>
+    <div>
+      <header className="site-header">
+        <div className="header-inner">
+          <div className="header-top">
+            <div className="brand">
+              <div className="brand-mark">
+                <IconShield size={19} />
+              </div>
+              <div className="brand-text">
+                <h1 className="brand-title">CipherVeil</h1>
+                <span className="brand-sub">Cross-Modal Cryptographic Steganography</span>
+              </div>
+            </div>
           </div>
-        </div>
 
-        {/* Live Status Pill */}
-        <div>
-          {apiOnline === null ? (
-            <div className="api-badge">
-              <span className="api-pulse" style={{ color: "var(--text-tertiary)" }} />
-              <span>Checking Backend...</span>
-            </div>
-          ) : apiOnline ? (
-            <div className="api-badge online">
-              <span className="api-pulse" />
-              <span>API Online (127.0.0.1:8000)</span>
-            </div>
-          ) : (
-            <div className="api-badge offline">
-              <span className="api-pulse" />
-              <span>API Offline &bull; Run <code>python -m uvicorn api.app3:app --port 8000</code></span>
-            </div>
-          )}
+          <nav className="nav-tabs" role="tablist">
+            {TABS.map((tab) => (
+              <button
+                key={tab.id}
+                role="tab"
+                aria-selected={activeTab === tab.id}
+                className={`nav-tab ${activeTab === tab.id ? "active" : ""}`}
+                onClick={() => setActiveTab(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </nav>
         </div>
       </header>
 
-      {/* Tabs Navigation */}
-      <nav className="tabs-container" role="tablist">
-        {TABS.map((tab) => (
-          <button
-            key={tab.id}
-            role="tab"
-            aria-selected={activeTab === tab.id}
-            className={`tab-btn ${activeTab === tab.id ? "active" : ""}`}
-            onClick={() => setActiveTab(tab.id)}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </nav>
-
-      {/* Main Tab Content */}
-      <main>
-        {activeTab === "av" && <AudioVideoStego onApiStatus={(s) => setApiOnline(s)} />}
+      <main className={`main-container ${activeTab !== "tri" ? "narrow" : ""}`}>
         {activeTab === "photo" && <PhotoStego />}
+        {activeTab === "audio" && <AudioStego />}
+        {activeTab === "video" && <VideoStego />}
+        {activeTab === "av" && <AudioVideoStego />}
         {activeTab === "tri" && <ThreeCarrier />}
-        {activeTab === "security" && <SecurityInsights />}
       </main>
-
-      {/* Footer */}
-      <footer className="app-footer">
-        <div>
-          <b>Adaptive Cross-Modal Steganography Against Multimodal Steganalysis</b> &bull; AES-256-GCM + Reed-Solomon + QIM
-        </div>
-        <div>
-          Python 3.11+ / React 19 / Vite 8
-        </div>
-      </footer>
     </div>
   );
 }

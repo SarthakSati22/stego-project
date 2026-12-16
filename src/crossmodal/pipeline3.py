@@ -47,6 +47,8 @@ PLANS = {
     "video_only_motion": Plan(("video",), 1, "motion"),
     "risk_split3": Plan(ORDER, 3, "standard", True),
     "risk_split3_motion": Plan(ORDER, 3, "motion", True),
+    "markowitz_split3": Plan(ORDER, 3, "standard", True),
+    "markowitz_split3_motion": Plan(ORDER, 3, "motion", True),
 }
 DEFAULT_SHARES = {"audio": 1 / 3, "video": 1 / 3, "image": 1 / 3}   # used only if no shares are given
 
@@ -55,23 +57,31 @@ def _vid(plan):
     return VM if plan.video == "motion" else VS
 
 
-def embed(audio, frames, still, secret: bytes, passphrase_key: bytes, plan: Plan, shares=None):
+def embed(audio, frames, still, secret: bytes, passphrase_key: bytes, plan: Plan, shares=None, byte_lengths=None):
     """Returns (stego_audio, stego_frames, stego_still, meta).
 
-    shares ({carrier: fraction}) is used only by the risk plans; it defaults to equal thirds.
+    shares ({carrier: fraction}) or byte_lengths ({carrier: int}) are used by risk/portfolio plans.
     """
     nonce = os.urandom(NONCE_LEN)
     frame = nonce + AESGCM(passphrase_key).encrypt(nonce, secret, None)
     lens = None
     if plan.risk:
-        shares = shares or DEFAULT_SHARES
-        sh = [shares[c] for c in plan.carriers]
-        lens = E.weighted_lengths(len(frame), sh)
-        frags = E.split_weighted(frame, sh)
+        if byte_lengths is not None:
+            lens = [int(byte_lengths[c]) for c in plan.carriers]
+            frags = E.split_by_lengths(frame, lens)
+            total_b = max(1, len(frame))
+            sh = [x / total_b for x in lens]
+        else:
+            shares = shares or DEFAULT_SHARES
+            sh = [shares[c] for c in plan.carriers]
+            lens = E.weighted_lengths(len(frame), sh)
+            frags = E.split_weighted(frame, sh)
     else:
         frags = E.split_parity(frame, plan.k, plan.n)
     out = {"audio": audio, "video": frames, "image": still}
     for name, frag in zip(plan.carriers, frags):
+        if len(frag) == 0:
+            continue
         bits = E.protect(frag)
         if name == "audio":
             out[name] = A.embed(audio, bits, KEYS[name])
@@ -89,11 +99,15 @@ def embed(audio, frames, still, secret: bytes, passphrase_key: bytes, plan: Plan
 
 
 def extract(audio, frames, still, passphrase_key: bytes, meta: dict):
-    """Returns (secret_or_None, list of per-carrier status 'ok'/'erased')."""
+    """Returns (secret_or_None, list of per-carrier status 'ok'/'erased'/'unused')."""
     plan = Plan(tuple(meta["carriers"]), meta["k"], meta["video"], bool(meta.get("risk", False)))
     nbs = meta["frag_bits_each"] if plan.risk else [meta["frag_bits"]] * plan.n
     frags, status = [], []
     for name, nb in zip(plan.carriers, nbs):
+        if nb == 0:
+            frags.append(b"")
+            status.append("unused")
+            continue
         if name == "audio":
             bits = A.extract(audio, nb, KEYS[name])
         elif name == "video":

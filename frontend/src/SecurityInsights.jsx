@@ -1,119 +1,103 @@
 export default function SecurityInsights() {
   return (
     <div>
-      <section className="panel-card">
-        <div className="panel-header">
-          <div>
-            <div className="panel-title">
-              <span className="step-tag">Research &amp; Diagnostics</span>
-              <span>Multimodal Steganalysis Security &amp; AUC Analysis</span>
-            </div>
-            <p className="panel-desc">
-              Detailed breakdown of why statistical detectors achieve high Area Under the ROC Curve (AUC) on transform-domain steganography, and how dither modulation &amp; spatial deblocking restore stealth.
-            </p>
+      <div className="page-intro">
+        <h2 className="page-title">System Methodology &amp; Mathematical Formulation</h2>
+        <p className="page-lead">
+          Cryptographic protection, transform-domain embedding, portfolio allocation mathematics, and known limitations.
+        </p>
+      </div>
+
+      <section className="stage-section">
+        <div className="stage-header">
+          <h3 className="stage-title">Cryptographic Framing, Optimization &amp; Empirical Boundaries</h3>
+        </div>
+        <div className="stage-body">
+        <div className="doc-section">
+          <h3 className="doc-heading">1. AES-256-GCM Authenticated Encryption &amp; Framing</h3>
+          <p className="doc-text">
+            Before any carrier selection occurs, plaintext secrets are encrypted using AES-256-GCM with a key derived via
+            PBKDF2-HMAC-SHA256 from the user passphrase, a fresh 96-bit nonce, and a 128-bit authentication tag. Any modification
+            or decryption with an incorrect passphrase causes tag verification to fail cleanly rather than returning corrupted text.
+          </p>
+          <div className="equation-block">
+            Frame (B bytes) = Nonce (12 B) || Ciphertext (|secret| B) || GCM Tag (16 B)
           </div>
         </div>
 
-        {/* Core Discovery Cards */}
-        <div className="metrics-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))" }}>
-          <div className="metric-card" style={{ borderLeft: "4px solid var(--danger)" }}>
-            <div className="metric-title" style={{ color: "var(--danger)", fontSize: 13, textTransform: "uppercase" }}>
-              Vulnerability 1: The 8x8 Boundary Seam
-            </div>
-            <div className="metric-val" style={{ fontSize: 18, marginTop: 6, marginBottom: 6 }}>
-              Blockiness: 1.05 &rarr; 2.06
-            </div>
-            <p className="metric-desc" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
-              Independent 8&times;8 block DCT quantization produces step discontinuities across block borders (columns and rows 7, 15, 23, ...).
-              Clean images feature a ratio of 1.053 &plusmn; 0.030, while stego media spikes to 2.056 &plusmn; 0.092 with zero distribution overlap.
-            </p>
-          </div>
+        <div className="doc-section">
+          <h3 className="doc-heading">2. Image, Audio &amp; Video Embedding</h3>
+          <p className="doc-text">
+            Each allocated fragment is wrapped with CRC32 integrity verification and Reed-Solomon forward error correction
+            before transform-domain Quantization Index Modulation (QIM):
+          </p>
+          <p className="doc-text">
+            <b>Audio (STFT-QIM):</b> Log-magnitude FFT bins between 1&ndash;4 kHz are quantized onto key-permuted even/odd
+            lattices (<code>N_FFT=512</code>, step &Delta; = 0.8) with bit repetition.
+            <br />
+            <b>Video &amp; Still Image (DCT-QIM):</b> Low-frequency AC coefficients of 8&times;8 luma DCT blocks are modulated along key-seeded
+            positions. In Motion-Aware mode, selection is restricted to the top 30% highest inter-frame motion blocks. In Photo mode,
+            key-seeded pseudorandom dither shifts in [-&Delta;, +&Delta;) suppress periodic comb artifacts in coefficient histograms.
+          </p>
+        </div>
 
-          <div className="metric-card" style={{ borderLeft: "4px solid var(--carrier-video)" }}>
-            <div className="metric-title" style={{ color: "var(--carrier-video)", fontSize: 13, textTransform: "uppercase" }}>
-              Vulnerability 2: Parity Deficit at Zero
-            </div>
-            <div className="metric-val" style={{ fontSize: 18, marginTop: 6, marginBottom: 6 }}>
-              +48% Distortion at &plusmn;&Delta;
-            </div>
-            <p className="metric-desc" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
-              Natural AC coefficients follow a Laplacian distribution peaked at 0. In binary QIM, 0 is an even lattice point (bit 0).
-              Every bit 1 is forcibly ejected away from 0 to &plusmn;&Delta;, causing an artificial deficit at 0 and sharp histogram spikes at &plusmn;32 or &plusmn;64.
-            </p>
-          </div>
-
-          <div className="metric-card" style={{ borderLeft: "4px solid var(--success)" }}>
-            <div className="metric-title" style={{ color: "var(--success)", fontSize: 13, textTransform: "uppercase" }}>
-              Countermeasure: DM-QIM &amp; Smoothing
-            </div>
-            <div className="metric-val" style={{ fontSize: 18, marginTop: 6, marginBottom: 6 }}>
-              Lattice Dither + Edge Taper
-            </div>
-            <p className="metric-desc" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
-              By shifting the quantization grid with key-derived secret dither in [-&Delta;, +&Delta;) and gently tapering boundary pixels,
-              the periodic comb vanishes for any observer without the secret key.
-            </p>
+        <div className="doc-section">
+          <h3 className="doc-heading">3. Fixed vs. Adaptive Allocation</h3>
+          <p className="doc-text">
+            <b>Fixed Baseline:</b> Divides encrypted bytes equally (1/3 each) across Image, Audio, and Video carriers, clamping
+            saturated carriers to net capacity C_i and redistributing overflow via water-filling.
+            <br />
+            <b>Adaptive Heuristic:</b> Assigns suitability weights combining measured signal complexity (CS_i &isin; [0.05, 1.0]
+            from Laplacian variance, Sobel edge density, RMS dynamism, and inter-frame motion variance) with diminishing-returns
+            capacity scaling:
+          </p>
+          <div className="equation-block">
+            W_i = alpha_i * CS_i * log2(1 + C_i)
           </div>
         </div>
 
-        {/* Detailed Explanation */}
-        <div style={{ marginTop: 24, display: "flex", flexDirection: "column", gap: 16 }}>
-          <div
-            style={{
-              padding: 18,
-              borderRadius: "var(--radius-md)",
-              background: "var(--bg-input)",
-              border: "1px solid var(--border-subtle)",
-            }}
-          >
-            <h4 style={{ fontSize: 14.5, color: "var(--text-primary)", marginBottom: 8 }}>
-              1. The Blockiness Discontinuity (<code>dx[:, :, 7::8].mean() / dx.mean()</code>)
-            </h4>
-            <p style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.6 }}>
-              In <code>src/steganalysis/features.py</code>, the video detector measures the difference between column 7 and column 8 across the entire frame.
-              Because adjacent blocks are perturbed without continuous spatial interpolation, the seam between blocks is sharply amplified.
-              A single decision tree split on blockiness alone yields an instantaneous AUC of <b>1.0000</b>.
-            </p>
+        <div className="doc-section">
+          <h3 className="doc-heading">4. Risk-Portfolio Optimization (Markowitz SLSQP)</h3>
+          <p className="doc-text">
+            Adapts convex Mean-Variance Portfolio Theory to distribute fraction vector x = b / B across modalities using
+            Sequential Least Squares Programming (SLSQP):
+          </p>
+          <div className="equation-block">
+            minimize  (1 - lambda) * (x^T Sigma x / Tr(Sigma))  +  lambda * 0.5 * ||x - w_cap||_2^2
+            {"\n"}subject to  sum(x_i) = 1,   0 &lt;= x_i &lt;= C_i / B,   lambda in [0.0, 1.0]
           </div>
+          <p className="doc-text">
+            At <code>lambda = 0.00</code>, the solver minimizes modeled variance proxy b^T &Sigma; b. At <code>lambda = 1.00</code>, it aligns
+            strictly with proportional carrier capacity shares w_cap = C_i / &Sigma;C. Continuous outputs are rounded to integer bytes
+            via Largest Remainder (Hamilton) apportionment guaranteeing <code>sum(b_i) == B</code> with zero capacity overflow.
+          </p>
+        </div>
 
-          <div
-            style={{
-              padding: 18,
-              borderRadius: "var(--radius-md)",
-              background: "var(--bg-input)",
-              border: "1px solid var(--border-subtle)",
-            }}
-          >
-            <h4 style={{ fontSize: 14.5, color: "var(--text-primary)", marginBottom: 8 }}>
-              2. The Robustness vs. Stealth Trade-Off
-            </h4>
-            <p style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.6 }}>
-              To ensure payloads survive extreme compression channels (such as H.264 CRF 28, H.265 CRF 28, and MP3 64 kbps),
-              the embedder was assigned a large perturbation step size (&Delta; = 64.0 with up to 16 repetitions per bit).
-              While this achieves 100% recovery under lossy codecs, the modification budget is approximately 10&times; higher than the natural carrier noise floor.
-            </p>
-          </div>
+        <div className="doc-section">
+          <h3 className="doc-heading">5. Covariance Matrix &amp; Regularization</h3>
+          <p className="doc-text">
+            The baseline diagonal covariance matrix assigns per-carrier penalty variance inversely proportional to squared signal
+            complexity: <code>Sigma = diag(1 / CS_I^2, 1 / CS_A^2, 1 / CS_V^2)</code>. Custom matrices are symmetrized and
+            regularized via spectral eigenvalue flooring (<code>max(lambda_i, epsilon)</code>) to guarantee strict positive-definiteness
+            for the QP solver.
+          </p>
+        </div>
 
-          <div
-            style={{
-              padding: 18,
-              borderRadius: "var(--radius-md)",
-              background: "var(--bg-input)",
-              border: "1px solid var(--border-subtle)",
-            }}
-          >
-            <h4 style={{ fontSize: 14.5, color: "var(--text-primary)", marginBottom: 8 }}>
-              3. Verification of Zero Data Leakage
-            </h4>
-            <p style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.6 }}>
-              Leakage diagnostics confirmed that the high AUC is <b>not</b> caused by train/test contamination or actor memorization:
-            </p>
-            <ul style={{ paddingLeft: 22, marginTop: 6, fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.6 }}>
-              <li>Splits were segregated strictly by actor group (0 shared groups between train and test).</li>
-              <li>When trained on shuffled labels (control check), the detector AUC dropped to random chance (0.51 &plusmn; 0.08).</li>
-              <li>Cross-dataset evaluation (trained on CREMA-D, evaluated on DIV2K) still yielded AUC &approx; 0.986 - 1.000, proving the detector learns the physical QIM signature.</li>
-            </ul>
+        <div className="doc-section">
+          <h3 className="doc-heading">6. Extraction, Recovery &amp; Known Limitations</h3>
+          <p className="doc-text">
+            During extraction, each carrier decodes its embedded bits blindly using shared keys, repairs random bit errors via inner
+            Reed-Solomon parity, reassembles the encrypted frame, and authenticates the AES-GCM tag.
+          </p>
+          <div className="notice warning" style={{ marginTop: 8 }}>
+            <span>
+              <b>Measured vs. Modeled Metrics:</b> PSNR, SNR, and SSIM are measured directly between cover and stego signals.
+              By contrast, modeled variance (<code>b^T Sigma b</code>) and Relative Risk Index are internal optimization proxies derived from
+              signal complexity heuristics&mdash;they do not constitute empirical proof of undetectability against trained deep-learning
+              steganalysis detectors.
+            </span>
           </div>
+        </div>
         </div>
       </section>
     </div>
