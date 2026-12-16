@@ -103,15 +103,22 @@ def weighted_lengths(flen: int, shares) -> list[int]:
 
 
 def split_weighted(frame: bytes, shares) -> list[bytes]:
+    return split_by_lengths(frame, weighted_lengths(len(frame), shares))
+
+
+def split_by_lengths(frame: bytes, lens: list[int]) -> list[bytes]:
+    """Slice frame into exact per-carrier byte lengths (including 0-byte pieces)."""
+    if sum(lens) != len(frame):
+        raise ValueError(f"Piece lengths {lens} sum to {sum(lens)}, expected {len(frame)}")
     out, pos = [], 0
-    for n in weighted_lengths(len(frame), shares):
+    for n in lens:
         out.append(frame[pos:pos + n])
         pos += n
     return out
 
 
 def join_weighted(frags: list, flen: int) -> bytes | None:
-    """All pieces are needed: a missing one (None) loses the frame."""
+    """All active pieces are needed: a missing one (None) loses the frame."""
     if any(f is None for f in frags):
         return None
     frame = b"".join(frags)
@@ -120,4 +127,6 @@ def join_weighted(frags: list, flen: int) -> bytes | None:
 
 def piece_nbits(length: int, inner: int = INNER_NSYM) -> int:
     """Bits one carrier must hold for a piece of this many bytes."""
+    if length <= 0:
+        return 0
     return (length + 4 + inner) * 8

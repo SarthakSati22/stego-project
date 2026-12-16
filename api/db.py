@@ -6,13 +6,15 @@ The secret message and the passphrase are never stored."""
 import json
 import os
 import sqlite3
+import tempfile
 import time
 import traceback
 from pathlib import Path
 
 URL = os.environ.get("DATABASE_URL", "").strip()
 PG = URL.startswith("postgres")
-SQLITE = Path(__file__).resolve().parents[1] / "results" / "stego.db"
+_PRIMARY_SQLITE = Path(__file__).resolve().parents[1] / "results" / "stego.db"
+SQLITE = _PRIMARY_SQLITE
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs(
@@ -34,8 +36,12 @@ def _con():
         con = psycopg2.connect(URL)
         pk = "SERIAL PRIMARY KEY"
     else:
-        SQLITE.parent.mkdir(exist_ok=True)
-        con = sqlite3.connect(SQLITE)
+        try:
+            SQLITE.parent.mkdir(parents=True, exist_ok=True)
+            db_path = SQLITE
+        except OSError:
+            db_path = Path(tempfile.gettempdir()) / "stego_project.db"
+        con = sqlite3.connect(db_path)
         pk = "INTEGER PRIMARY KEY AUTOINCREMENT"
     cur = con.cursor()
     for stmt in SCHEMA.format(pk=pk).split(";"):

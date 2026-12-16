@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
+import { IconAlert, IconCheck, IconChevron, IconDownload, IconX } from "./components/Icons.jsx";
 
 const API = import.meta.env.VITE_API || (import.meta.env.PROD ? "" : "http://127.0.0.1:8000");
 
 async function api(path, body) {
-  const res = await fetch(API + path, body ? {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  } : undefined);
+  const res = await fetch(
+    API + path,
+    body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined
+  );
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const d = data.detail;
@@ -16,43 +16,26 @@ async function api(path, body) {
   return data;
 }
 
-const fmt = (x, d = 1) => (x === null || x === undefined ? "-" : Number(x).toFixed(d));
-
-function ScoreMeter({ score }) {
-  const isFlagged = score > 0.5;
-  const pct = Math.min(Math.max(score * 100, 2), 100).toFixed(1);
-  return (
-    <div className="meter-wrapper">
-      <div className="score-meter">
-        <div
-          className={`score-fill ${isFlagged ? "flagged" : "safe"}`}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-      <span className="score-number">{score.toFixed(3)}</span>
-      <span className={`status-chip ${isFlagged ? "flagged" : "clean"}`}>
-        {isFlagged ? "Flagged" : "Safe"}
-      </span>
-    </div>
-  );
-}
+const fmt = (x, d = 1) => (x == null ? "--" : Number(x).toFixed(d));
 
 export default function AudioVideoStego({ onApiStatus }) {
   const [opts, setOpts] = useState({ strategies: [], channels: [] });
   const [clips, setClips] = useState([]);
   const [clip, setClip] = useState("");
   const [strategy, setStrategy] = useState("");
-  const [secret, setSecret] = useState("Confidential data payload 2026");
-  const [pass, setPass] = useState("quantum-safe-pass");
+  const [secret, setSecret] = useState("Confidential dual-carrier payload");
+  const [pass, setPass] = useState("av-passphrase-2026");
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [res, setRes] = useState(null);
 
-  const [channel, setChannel] = useState("");
-  const [pass2, setPass2] = useState("quantum-safe-pass");
+  const [channel, setChannel] = useState("none");
+  const [pass2, setPass2] = useState("av-passphrase-2026");
   const [exBusy, setExBusy] = useState(false);
   const [exErr, setExErr] = useState("");
   const [out, setOut] = useState(null);
+  const [showDetectors, setShowDetectors] = useState(false);
 
   useEffect(() => {
     Promise.all([api("/options"), api("/clips?split=test&limit=40")])
@@ -61,11 +44,11 @@ export default function AudioVideoStego({ onApiStatus }) {
         setClips(c);
         if (c.length > 0) setClip(c[0].clip_id);
         setStrategy(o.strategies.includes("adaptive_with_feedback") ? "adaptive_with_feedback" : o.strategies[0] ?? "");
-        setChannel(o.channels.includes("mp3_128+h264_crf23") ? "mp3_128+h264_crf23" : o.channels[0] ?? "");
+        setChannel(o.channels.includes("none") ? "none" : o.channels[0] ?? "none");
         if (onApiStatus) onApiStatus(true);
       })
       .catch((e) => {
-        setError("Cannot connect to backend: " + e.message);
+        setError(`Cannot connect to backend (${e.message}).`);
         if (onApiStatus) onApiStatus(false);
       });
   }, [onApiStatus]);
@@ -105,258 +88,242 @@ export default function AudioVideoStego({ onApiStatus }) {
 
   return (
     <div>
-      {/* Step 1: Hide Secret */}
-      <section className="panel-card">
-        <div className="panel-header">
-          <div>
-            <div className="panel-title">
-              <span className="step-tag">Step 1</span>
-              <span>Payload & Carrier Configuration</span>
+      <div className="page-intro">
+        <h2 className="page-title">Audio &amp; Video Embedding</h2>
+        <p className="page-lead">
+          Hide encrypted payloads using transform-domain STFT audio QIM and 8x8 DCT video QIM across synchronized clips.
+        </p>
+      </div>
+
+      <div className="stage-stack">
+        {/* Stage 1 & 2: Configure & Embed */}
+        <section className="stage-section">
+          <div className="stage-header">
+            <h3 className="stage-title">
+              <span className="stage-number">1</span>
+              <span>Carrier Selection &amp; Payload</span>
+            </h3>
+          </div>
+
+          <div className="stage-body">
+            <div className="form-row">
+              <div className="field">
+                <label className="field-label" htmlFor="av-clip">Source Media Clip</label>
+                <select id="av-clip" value={clip} onChange={(e) => setClip(e.target.value)}>
+                  {clips.map((x) => (
+                    <option key={x.clip_id} value={x.clip_id}>
+                      {x.clip_id} ({x.emotion})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="field">
+                <label className="field-label" htmlFor="av-strat">Allocation Method</label>
+                <select id="av-strat" value={strategy} onChange={(e) => setStrategy(e.target.value)}>
+                  {opts.strategies.map((x) => (
+                    <option key={x} value={x}>
+                      {x.replace(/_/g, " ")}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="field full">
+                <label className="field-label" htmlFor="av-secret">
+                  <span>Secret Message</span>
+                  <span className="field-meta mono">{secret.length} / 128 chars</span>
+                </label>
+                <input
+                  id="av-secret"
+                  type="text"
+                  maxLength={128}
+                  value={secret}
+                  onChange={(e) => setSecret(e.target.value)}
+                />
+              </div>
+
+              <div className="field full">
+                <label className="field-label" htmlFor="av-pass">Passphrase (AES-256-GCM)</label>
+                <input id="av-pass" type="text" value={pass} onChange={(e) => setPass(e.target.value)} />
+              </div>
             </div>
-            <p className="panel-desc">
-              Encrypt secret using AES-256-GCM and adaptively split payload bits between audio & video carriers.
-            </p>
-          </div>
-        </div>
 
-        <div className="form-grid">
-          <div className="form-group">
-            <label className="form-label" htmlFor="clip">Carrier Video Clip</label>
-            <select id="clip" value={clip} onChange={(e) => setClip(e.target.value)}>
-              {clips.map((x) => (
-                <option key={x.clip_id} value={x.clip_id}>
-                  {x.clip_id} [{x.emotion}]
-                </option>
-              ))}
-            </select>
-          </div>
+            <div className="actions-bar" style={{ marginTop: 18 }}>
+              <button type="button" className="btn-primary" onClick={hide} disabled={busy || !clip || !secret || !pass}>
+                {busy ? <span className="spinner" /> : null}
+                <span>{busy ? "Embedding..." : "Embed in Audio & Video"}</span>
+              </button>
+            </div>
 
-          <div className="form-group">
-            <label className="form-label" htmlFor="strategy">Allocation Strategy</label>
-            <select id="strategy" value={strategy} onChange={(e) => setStrategy(e.target.value)}>
-              {opts.strategies.map((x) => (
-                <option key={x} value={x}>
-                  {x.replace(/_/g, " ").toUpperCase()}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="form-group">
-            <label className="form-label" htmlFor="secret">
-              <span>Secret Message</span>
-              <span className="count">{secret.length} / 128 chars</span>
-            </label>
-            <input
-              id="secret"
-              maxLength={128}
-              value={secret}
-              onChange={(e) => setSecret(e.target.value)}
-              placeholder="Type hidden payload..."
-            />
-          </div>
-
-          <div className="form-group">
-            <label className="form-label" htmlFor="pass">Encryption Passphrase</label>
-            <input
-              id="pass"
-              type="text"
-              value={pass}
-              onChange={(e) => setPass(e.target.value)}
-              placeholder="Secret key..."
-            />
-          </div>
-        </div>
-
-        <div className="action-row">
-          <button className="btn-primary" onClick={hide} disabled={busy || !clip}>
-            {busy ? (
-              <>
-                <span className="api-pulse" />
-                <span>Embedding into Carrier...</span>
-              </>
-            ) : (
-              <span>🔒 Encrypt & Embed Payload</span>
+            {error && (
+              <div className="notice error">
+                <IconAlert />
+                <span>{error}</span>
+              </div>
             )}
-          </button>
-          <span className="action-hint">
-            Uses transform-domain QIM with Reed-Solomon protection.
-          </span>
-        </div>
-
-        {error && <div className="alert-box error">⚠️ {error}</div>}
-      </section>
-
-      {/* Step 2: Inspection & Detector Evaluation */}
-      {res && (
-        <section className="panel-card">
-          <div className="panel-header">
-            <div>
-              <div className="panel-title">
-                <span className="step-tag">Step 2</span>
-                <span>Steganalysis & Cross-Modal Allocation</span>
-              </div>
-              <p className="panel-desc">
-                Job ID: <code>{res.job_id}</code> &bull; Total Encrypted Payload: <b>{res.bits} bits</b>
-              </p>
-            </div>
-          </div>
-
-          {/* Allocation Split Bar */}
-          <div className="carrier-split-container">
-            <div className="carrier-bar">
-              <div className="audio-fill" style={{ width: `${audioPct}%` }} title={`Audio: ${res.bits_audio} bits (${audioPct}%)`} />
-              <div className="video-fill" style={{ width: `${videoPct}%` }} title={`Video: ${res.bits_video} bits (${videoPct}%)`} />
-            </div>
-            <div className="carrier-legend">
-              <span className="legend-item">
-                <span className="legend-dot" style={{ background: "var(--carrier-audio)" }} />
-                <span>Audio Stream: <b>{res.bits_audio} bits</b> ({audioPct}%)</span>
-              </span>
-              <span className="legend-item">
-                <span className="legend-dot" style={{ background: "var(--carrier-video)" }} />
-                <span>Video Stream: <b>{res.bits_video} bits</b> ({videoPct}%)</span>
-              </span>
-            </div>
-          </div>
-
-          {/* Quality Metrics */}
-          <div className="metrics-grid">
-            <div className="metric-card">
-              <div className="metric-val">{fmt(res.quality.snr_db)} <span style={{ fontSize: 13, color: "var(--text-tertiary)" }}>dB</span></div>
-              <div className="metric-title">Audio SNR</div>
-              <div className="metric-desc">Above 20 dB indicates high acoustic fidelity</div>
-            </div>
-
-            <div className="metric-card">
-              <div className="metric-val">{fmt(res.quality.psnr_db)} <span style={{ fontSize: 13, color: "var(--text-tertiary)" }}>dB</span></div>
-              <div className="metric-title">Video PSNR</div>
-              <div className="metric-desc">Visual transparency benchmark</div>
-            </div>
-
-            <div className="metric-card">
-              <div className="metric-val">{fmt(res.quality.ssim, 3)}</div>
-              <div className="metric-title">Structural Similarity (SSIM)</div>
-              <div className="metric-desc">1.0 represents indistinguishable visual match</div>
-            </div>
-          </div>
-
-          {/* Steganalysis Evaluation Table */}
-          <h3 style={{ fontSize: 15, marginTop: 20, marginBottom: 8, color: "var(--text-primary)" }}>
-            Multimodal Steganalysis Adversary Risk
-          </h3>
-          <p className="panel-desc" style={{ marginBottom: 12 }}>
-            Scores range from 0.0 (looks completely clean) to 1.0 (anomalies detected). Values &gt; 0.5 are flagged.
-          </p>
-
-          {c && s ? (
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Target Modality</th>
-                  <th>Original Cover Media</th>
-                  <th>Stego Embedded Media</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td><b>Audio Detector</b> (STFT Residuals)</td>
-                  <td><ScoreMeter score={c.audio} /></td>
-                  <td><ScoreMeter score={s.audio} /></td>
-                </tr>
-                <tr>
-                  <td><b>Video Detector</b> (DCT Residuals & Blockiness)</td>
-                  <td><ScoreMeter score={c.video} /></td>
-                  <td><ScoreMeter score={s.video} /></td>
-                </tr>
-                <tr>
-                  <td><b>Joint Late-Fusion Detector</b></td>
-                  <td><ScoreMeter score={c.fused} /></td>
-                  <td><ScoreMeter score={s.fused} /></td>
-                </tr>
-              </tbody>
-            </table>
-          ) : (
-            <div className="action-hint">Detector weights loading...</div>
-          )}
-
-          <div className="download-links">
-            <a className="download-btn" href={`${API}/download/${res.job_id}/audio`} download>
-              ⬇️ Download Stego Audio (.wav)
-            </a>
-            <a className="download-btn" href={`${API}/download/${res.job_id}/video`} download>
-              ⬇️ Download Stego Video (.mkv)
-            </a>
           </div>
         </section>
-      )}
 
-      {/* Step 3: Channel Attack & Extraction */}
-      {res && (
-        <section className="panel-card">
-          <div className="panel-header">
-            <div>
-              <div className="panel-title">
-                <span className="step-tag">Step 3</span>
-                <span>Lossy Channel Transmission & Decryption</span>
+        {/* Results */}
+        {res && (
+          <section className="stage-section">
+            <div className="stage-header">
+              <h3 className="stage-title">
+                <span className="stage-number">2</span>
+                <span>Allocation &amp; Quality Measurements</span>
+              </h3>
+              <span className="stage-hint mono">
+                Total encoded: {res.bits} bits
+              </span>
+            </div>
+
+            <div className="stage-body">
+              <div style={{ marginBottom: 18 }}>
+                <div className="alloc-bar">
+                  <div style={{ width: `${audioPct}%`, background: "var(--carrier-audio)" }} />
+                  <div style={{ width: `${videoPct}%`, background: "var(--carrier-video)" }} />
+                </div>
+                <div className="alloc-legend">
+                  <span className="legend-entry">
+                    <span className="legend-swatch" style={{ background: "var(--carrier-audio)" }} />
+                    <span>Audio: <span className="mono">{res.bits_audio} bits ({audioPct}%)</span></span>
+                  </span>
+                  <span className="legend-entry">
+                    <span className="legend-swatch" style={{ background: "var(--carrier-video)" }} />
+                    <span>Video: <span className="mono">{res.bits_video} bits ({videoPct}%)</span></span>
+                  </span>
+                </div>
               </div>
-              <p className="panel-desc">
-                Simulate aggressive compression codecs (MP3, H.264/H.265) and verify blind extraction.
-              </p>
-            </div>
-          </div>
 
-          <div className="form-grid">
-            <div className="form-group">
-              <label className="form-label" htmlFor="channel">Compression Attack Channel</label>
-              <select id="channel" value={channel} onChange={(e) => setChannel(e.target.value)}>
-                {opts.channels.map((x) => (
-                  <option key={x} value={x}>
-                    {x}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label className="form-label" htmlFor="pass2">Passphrase for Decryption</label>
-              <input
-                id="pass2"
-                value={pass2}
-                onChange={(e) => setPass2(e.target.value)}
-                placeholder="Receiver passphrase..."
-              />
-            </div>
-          </div>
-
-          <div className="action-row">
-            <button className="btn-secondary" onClick={extract} disabled={exBusy}>
-              {exBusy ? "Transmitting & Decoding..." : "⚡ Transmit Channel & Extract Payload"}
-            </button>
-            <span className="action-hint">
-              Verifies Reed-Solomon decoding and AES-GCM authentication tag.
-            </span>
-          </div>
-
-          {exErr && <div className="alert-box error">⚠️ {exErr}</div>}
-
-          {out && (
-            <div className="extract-result-box">
-              <div className="extract-header">
-                <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-secondary)" }}>
-                  Extraction Status:
-                </span>
-                <span className={`status-chip ${out.recovered ? "clean" : "flagged"}`}>
-                  {out.recovered ? "✓ Recovered & Verified" : "✗ Integrity Corrupted"}
-                </span>
+              <div className="metrics-strip">
+                <div className="metric-item">
+                  <div className="metric-name">Audio SNR</div>
+                  <div className="metric-value">{fmt(res.quality.snr_db)} dB</div>
+                </div>
+                <div className="metric-item">
+                  <div className="metric-name">Video PSNR</div>
+                  <div className="metric-value">{fmt(res.quality.psnr_db)} dB</div>
+                </div>
+                <div className="metric-item">
+                  <div className="metric-name">Video SSIM</div>
+                  <div className="metric-value">{fmt(res.quality.ssim, 3)}</div>
+                </div>
               </div>
-              <div className="secret-display">
-                {out.recovered ? out.secret : "Decryption failed: ECC error budget exceeded or incorrect passphrase."}
+
+              <div className="download-list">
+                <a className="download-btn" href={`${API}/download/${res.job_id}/audio`} download>
+                  <IconDownload /> Download Stego Audio (.wav)
+                </a>
+                <a className="download-btn" href={`${API}/download/${res.job_id}/video`} download>
+                  <IconDownload /> Download Stego Video (.mkv)
+                </a>
               </div>
+
+              {c && s && (
+                <div className="disclosure">
+                  <button
+                    type="button"
+                    className="disclosure-toggle"
+                    onClick={() => setShowDetectors((v) => !v)}
+                  >
+                    <span>Technical Details: Multimodal Detector Risk Scores</span>
+                    <IconChevron open={showDetectors} />
+                  </button>
+                  {showDetectors && (
+                    <div className="disclosure-body">
+                      <div className="table-scroll">
+                        <table className="clean-table">
+                          <thead>
+                            <tr>
+                              <th>Detector</th>
+                              <th>Cover Score</th>
+                              <th>Stego Score</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr>
+                              <td>Audio (STFT Residuals)</td>
+                              <td className="mono">{c.audio.toFixed(3)}</td>
+                              <td className="mono">{s.audio.toFixed(3)}</td>
+                            </tr>
+                            <tr>
+                              <td>Video (DCT Residuals)</td>
+                              <td className="mono">{c.video.toFixed(3)}</td>
+                              <td className="mono">{s.video.toFixed(3)}</td>
+                            </tr>
+                            <tr>
+                              <td>Joint Late-Fusion</td>
+                              <td className="mono">{c.fused.toFixed(3)}</td>
+                              <td className="mono">{s.fused.toFixed(3)}</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
-          )}
-        </section>
-      )}
+          </section>
+        )}
+
+        {/* Extraction & Attack Testing */}
+        {res && (
+          <section className="stage-section">
+            <div className="stage-header">
+              <h3 className="stage-title">
+                <span className="stage-number">3</span>
+                <span>Extraction &amp; Channel Resilience</span>
+              </h3>
+            </div>
+
+            <div className="stage-body">
+              <div className="form-row">
+                <div className="field">
+                  <label className="field-label" htmlFor="av-chan">Channel / Attack Simulation</label>
+                  <select id="av-chan" value={channel} onChange={(e) => setChannel(e.target.value)}>
+                    {opts.channels.map((x) => (
+                      <option key={x} value={x}>
+                        {x}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label className="field-label" htmlFor="av-pass2">Decryption Passphrase</label>
+                  <input id="av-pass2" type="text" value={pass2} onChange={(e) => setPass2(e.target.value)} />
+                </div>
+              </div>
+
+              <div className="actions-bar" style={{ marginTop: 16 }}>
+                <button type="button" className="btn-secondary" onClick={extract} disabled={exBusy}>
+                  {exBusy ? "Extracting..." : "Extract & Verify Secret"}
+                </button>
+              </div>
+
+              {exErr && (
+                <div className="notice error">
+                  <IconAlert />
+                  <span>{exErr}</span>
+                </div>
+              )}
+
+              {out && (
+                <div style={{ marginTop: 14 }}>
+                  <span className={`status-tag ${out.recovered ? "success" : "error"}`}>
+                    {out.recovered ? <IconCheck /> : <IconX />}
+                    <span>{out.recovered ? "Recovered & Verified" : "Recovery Failed"}</span>
+                  </span>
+                  <div className="recovered-box">
+                    {out.recovered ? out.secret : "Decryption failed: channel errors exceeded ECC parity or passphrase mismatch."}
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+      </div>
     </div>
   );
 }

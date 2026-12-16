@@ -1,4 +1,5 @@
 """Still-image carrier: the same DCT/QIM idea as the video embedder, on one picture."""
+import shutil
 import subprocess
 
 import cv2
@@ -13,10 +14,28 @@ DELTA = 64.0
 
 def load_still(raw_video_path: str, size: int = SIZE, t: float = 1.0) -> np.ndarray:
     """Grab one frame from the original clip, centre-crop to a square, make it size x size gray."""
-    out = subprocess.run(
-        ["ffmpeg", "-v", "error", "-ss", str(t), "-i", str(raw_video_path), "-frames:v", "1",
-         "-f", "image2pipe", "-vcodec", "png", "-"], capture_output=True, check=True).stdout
-    img = cv2.imdecode(np.frombuffer(out, np.uint8), cv2.IMREAD_GRAYSCALE)
+    img = None
+    if shutil.which("ffmpeg") is not None:
+        out = subprocess.run(
+            ["ffmpeg", "-v", "error", "-ss", str(t), "-i", str(raw_video_path), "-frames:v", "1",
+             "-f", "image2pipe", "-vcodec", "png", "-"], capture_output=True, check=True).stdout
+        img = cv2.imdecode(np.frombuffer(out, np.uint8), cv2.IMREAD_GRAYSCALE)
+    else:
+        cap = cv2.VideoCapture(str(raw_video_path))
+        try:
+            fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
+            target_frame = max(0, int(round(t * fps)))
+            cap.set(cv2.CAP_PROP_POS_FRAMES, target_frame)
+            ok, frame = cap.read()
+            if not ok:
+                cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                ok, frame = cap.read()
+            if ok and frame is not None:
+                img = frame if frame.ndim == 2 else cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        finally:
+            cap.release()
+    if img is None:
+        raise RuntimeError(f"Unable to extract still frame from {raw_video_path}")
     h, w = img.shape
     s = min(h, w)
     img = img[(h - s) // 2:(h - s) // 2 + s, (w - s) // 2:(w - s) // 2 + s]
